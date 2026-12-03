@@ -27,16 +27,38 @@ const dronesMat=mat(0x253d43,.38,.55),droneGlow=new THREE.MeshStandardMaterial({
 function spawnDrone(x,z){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.SphereGeometry(.55,20,16),dronesMat);body.scale.set(1.15,.8,.8);body.castShadow=true;g.add(body);const eye=new THREE.Mesh(new THREE.SphereGeometry(.17,16,12),droneGlow);eye.position.set(0,.05,-.48);g.add(eye);for(let s of [-1,1]){const fin=block(0,0,0,.12,.08,.75,metal,false);fin.position.set(s*.65,.12,0);g.add(fin)}g.position.set(x,1.35,z);g.userData={hp:3,phase:Math.random()*6,alive:true};scene.add(g);targets.push(g)}
 [[-20,-2],[19,2],[-8,-17],[8,18],[25,-18],[-25,17],[0,-27]].forEach(p=>spawnDrone(...p));
 const player={speed:7,vel:new THREE.Vector3()};
+const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+const touchMove = {x:0,y:0};
+let lookTouch=null, lookX=0, lookY=0, weaponKick=0;
+
+// Simple first-person sidearm model attached to the camera.
+const weapon = new THREE.Group();
+const weaponBody = new THREE.Mesh(new THREE.BoxGeometry(.22,.19,.62),mat(0x26343b,.32,.72));
+weaponBody.position.set(.34,-.29,-.58); weapon.add(weaponBody);
+const weaponSlide = new THREE.Mesh(new THREE.BoxGeometry(.2,.1,.48),mat(0x718187,.28,.8));
+weaponSlide.position.set(.34,-.21,-.61); weapon.add(weaponSlide);
+const weaponGrip = new THREE.Mesh(new THREE.BoxGeometry(.16,.28,.19),mat(0x172126,.9));
+weaponGrip.position.set(.34,-.48,-.43); weaponGrip.rotation.x=-.18; weapon.add(weaponGrip);
+const weaponMuzzle = new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.02,12),mat(0x080d10,.3,.5));
+weaponMuzzle.rotation.x=Math.PI/2; weaponMuzzle.position.set(.34,-.29,-.9); weapon.add(weaponMuzzle);
+camera.add(weapon);
 function updateHUD(){document.querySelector('#health').textContent=health;document.querySelector('#score').textContent=String(score).padStart(4,'0');document.querySelector('#targets').textContent=targets.filter(t=>t.userData.alive).length;document.querySelector('#ammo').textContent=ammo}
-function start(){playing=true;document.querySelector('#menu').style.display='none';document.querySelector('#hud').style.display='block';renderer.domElement.requestPointerLock?.();clock.getDelta()}
+function start(){
+  playing=true;document.querySelector('#menu').style.display='none';
+  document.querySelector('#hud').style.display='block';
+  document.querySelector('#mobileControls').classList.toggle('active',isTouch);
+  if(!isTouch) renderer.domElement.requestPointerLock?.();
+  clock.getDelta();
+}
 document.querySelector('#play').addEventListener('click',start);
-document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(playing&&!locked)pause()});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(playing&&!locked&&!isTouch)pause()});
 document.addEventListener('mousemove',e=>{if(!locked)return;camera.rotation.order='YXZ';camera.rotation.y-=e.movementX*.002;camera.rotation.x-=e.movementY*.002;camera.rotation.x=Math.max(-1.48,Math.min(1.48,camera.rotation.x))});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape'&&playing)pause()});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 function pause(){playing=false;document.exitPointerLock?.();document.querySelector('#menu').style.display='grid';document.querySelector('#play').textContent='ПРОДОЛЖИТЬ';document.querySelector('.panel p').textContent='Матч приостановлен. Возвращайся на арену.'}
 function scanPulse(){
-  if(!playing||!locked||ammo<=0)return;
+  if(!playing||(!locked&&!isTouch)||ammo<=0)return;
+  weaponKick=.09;
   ammo--;
   ray.setFromCamera(new THREE.Vector2(0,0),camera);
   const meshes=[];
@@ -60,7 +82,50 @@ function scanPulse(){
   updateHUD();
 }
 document.addEventListener('mousedown',e=>{if(e.button===0)scanPulse()});
-function move(dt){const forward=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).negate();let v=new THREE.Vector3();if(keys.KeyW)v.add(forward);if(keys.KeyS)v.sub(forward);if(keys.KeyD)v.add(right);if(keys.KeyA)v.sub(right);if(v.lengthSq())v.normalize();const speed=keys.ShiftLeft?11:7;camera.position.addScaledVector(v,speed*dt);camera.position.y=1.7;camera.position.x=THREE.MathUtils.clamp(camera.position.x,-31,31);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-31,31)}
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(playing){if(locked)move(dt);time-=dt;if(time<=0){time=0;playing=false;document.exitPointerLock?.();document.querySelector('#status').textContent='ROUND COMPLETE';document.querySelector('#menu').style.display='grid';document.querySelector('.panel p').textContent='Раунд завершён. Итоговый счёт: '+score+'.';document.querySelector('#play').textContent='НОВЫЙ РАУНД'}targets.forEach(t=>{if(!t.userData.alive)return;t.userData.phase+=dt;t.position.y=1.35+Math.sin(t.userData.phase*1.7)*.22;t.rotation.y=Math.sin(t.userData.phase*.7)*.35});document.querySelector('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`}renderer.render(scene,camera)}
+function move(dt){
+ const forward=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);forward.y=0;forward.normalize();
+ const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).negate();
+ const v=new THREE.Vector3();
+ if(keys.KeyW||touchMove.y<-.15)v.add(forward);
+ if(keys.KeyS||touchMove.y>.15)v.sub(forward);
+ if(keys.KeyD||touchMove.x>.15)v.add(right);
+ if(keys.KeyA||touchMove.x<-.15)v.sub(right);
+ if(v.lengthSq())v.normalize();
+ const sprint=keys.ShiftLeft||document.querySelector('#sprintButton').dataset.down==='1';
+ camera.position.addScaledVector(v,(sprint?11:7)*dt);
+ camera.position.y=1.7;
+ camera.position.x=THREE.MathUtils.clamp(camera.position.x,-31,31);
+ camera.position.z=THREE.MathUtils.clamp(camera.position.z,-31,31);
+}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(playing){if(locked||isTouch||Object.values(keys).some(Boolean))move(dt);weaponKick=Math.max(0,weaponKick-dt*.7);weapon.position.z=weaponKick;time-=dt;if(time<=0){time=0;playing=false;document.exitPointerLock?.();document.querySelector('#status').textContent='ROUND COMPLETE';document.querySelector('#menu').style.display='grid';document.querySelector('.panel p').textContent='Раунд завершён. Итоговый счёт: '+score+'.';document.querySelector('#play').textContent='НОВЫЙ РАУНД';document.querySelector('#mobileControls').classList.remove('active')}targets.forEach(t=>{if(!t.userData.alive)return;t.userData.phase+=dt;t.position.y=1.35+Math.sin(t.userData.phase*1.7)*.22;t.rotation.y=Math.sin(t.userData.phase*.7)*.35});document.querySelector('#timer').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`}renderer.render(scene,camera)}
+// Touch joystick: drag to move in four directions.
+const joystick=document.querySelector('#joystick'),stick=document.querySelector('#stick');
+let joyId=null;
+joystick.addEventListener('pointerdown',e=>{joyId=e.pointerId;joystick.setPointerCapture(joyId);updateJoy(e)});
+joystick.addEventListener('pointermove',e=>{if(e.pointerId===joyId)updateJoy(e)});
+function updateJoy(e){
+ const r=joystick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ let dx=e.clientX-cx,dy=e.clientY-cy;const max=42,len=Math.hypot(dx,dy);
+ if(len>max){dx=dx/len*max;dy=dy/len*max}
+ touchMove.x=dx/max;touchMove.y=dy/max;
+ stick.style.transform=`translate(${dx}px,${dy}px)`;
+}
+function resetJoy(){joyId=null;touchMove.x=0;touchMove.y=0;stick.style.transform='translate(0,0)'}
+joystick.addEventListener('pointerup',resetJoy);joystick.addEventListener('pointercancel',resetJoy);
+// Swipe on the right half to rotate the camera.
+const lookArea=document.querySelector('#lookArea');
+lookArea.addEventListener('pointerdown',e=>{if(!playing)return;lookTouch=e.pointerId;lookX=e.clientX;lookY=e.clientY;lookArea.setPointerCapture(lookTouch)});
+lookArea.addEventListener('pointermove',e=>{
+ if(e.pointerId!==lookTouch||!playing)return;
+ const dx=e.clientX-lookX,dy=e.clientY-lookY;lookX=e.clientX;lookY=e.clientY;
+ camera.rotation.order='YXZ';camera.rotation.y-=dx*.006;camera.rotation.x-=dy*.006;
+ camera.rotation.x=Math.max(-1.48,Math.min(1.48,camera.rotation.x));
+});
+lookArea.addEventListener('pointerup',()=>lookTouch=null);
+lookArea.addEventListener('pointercancel',()=>lookTouch=null);
+document.querySelector('#fireButton').addEventListener('pointerdown',e=>{e.preventDefault();scanPulse()});
+const sprintButton=document.querySelector('#sprintButton');
+sprintButton.addEventListener('pointerdown',e=>{e.preventDefault();sprintButton.dataset.down='1'});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>sprintButton.addEventListener(ev,()=>sprintButton.dataset.down='0'));
 animate();updateHUD();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});

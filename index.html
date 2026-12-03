@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COUNTER2</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="menu" class="overlay">
+  <div class="panel"><div class="eyebrow">TACTICAL ARENA · PROTOTYPE</div><h1>COUNTER<span>2</span></h1>
+  <p>Тренировочная операция. Найди дронов и набери максимум очков.</p>
+  <button id="play">НАЧАТЬ МАТЧ</button>
+  <div class="keys">WASD — движение · Мышь — обзор · ЛКМ — сканировать цель · Shift — бег · Esc — пауза</div>
+  <small>Демо-версия · Three.js · Для запуска нужен интернет</small></div>
+</div>
+<div id="hud">
+ <div class="top"><div class="brand">COUNTER<span>2</span></div><div class="round">TRAINING // ROUND 01</div><div class="timer" id="timer">02:00</div></div>
+ <div class="stats"><div><small>VITALITY</small><b id="health">100</b></div><div><small>SCORE</small><b id="score">0000</b></div><div><small>TARGETS</small><b id="targets">0</b></div></div>
+ <div class="crosshair"><i></i><i></i></div>
+ <div class="bottom"><span id="status">READY</span><span>SCAN CHARGES <b id="ammo">24</b> / ∞</span></div>
+</div>
+<div id="hit"></div>
+<script type="module" src="game.js"></script>
+</body></html>

@@ -9,7 +9,7 @@
   <div class="panel"><div class="eyebrow">TACTICAL ARENA · PROTOTYPE</div><h1>COUNTER<span>2</span></h1>
   <p>Тренировочная операция. Найди дронов и набери максимум очков.</p>
   <button id="play">НАЧАТЬ МАТЧ</button>
-  <div class="keys">WASD — движение · Мышь — обзор · ЛКМ — сканировать цель · Shift — бег · Esc — пауза</div>
+  <div class="keys">WASD — движение · Мышь — обзор · ЛКМ — огонь · Shift — бег · На смартфоне: левый джойстик, свайп справа, кнопка ОГОНЬ</div>
   <small>Демо-версия · Three.js · Для запуска нужен интернет</small></div>
 </div>
 <div id="hud">
@@ -17,6 +17,12 @@
  <div class="stats"><div><small>VITALITY</small><b id="health">100</b></div><div><small>SCORE</small><b id="score">0000</b></div><div><small>TARGETS</small><b id="targets">0</b></div></div>
  <div class="crosshair"><i></i><i></i></div>
  <div class="bottom"><span id="status">READY</span><span>SCAN CHARGES <b id="ammo">24</b> / ∞</span></div>
+</div>
+<div id="mobileControls">
+  <div id="joystick"><div id="stick"></div></div>
+  <div id="lookArea" aria-label="Обзор"></div>
+  <button id="fireButton">ОГОНЬ</button>
+  <button id="sprintButton">БЕГ</button>
 </div>
 <div id="hit"></div>
 <script type="module" src="game.js"></script>
